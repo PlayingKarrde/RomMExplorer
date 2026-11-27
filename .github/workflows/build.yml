@@ -23,6 +23,11 @@ jobs:
           - os: ubuntu-22.04
             target: x86_64-unknown-linux-gnu
             archive: romm-explorer-linux-x86_64.tar.gz
+          # Built for both architectures and merged into one universal binary.
+          - os: macos-latest
+            target: aarch64-apple-darwin
+            extra_target: x86_64-apple-darwin
+            archive: romm-explorer-macos-universal.zip
     runs-on: ${{ matrix.os }}
 
     steps:
@@ -39,7 +44,7 @@ jobs:
 
       - uses: dtolnay/rust-toolchain@stable
         with:
-          targets: ${{ matrix.target }}
+          targets: ${{ matrix.target }}${{ matrix.extra_target && format(',{0}', matrix.extra_target) || '' }}
 
       - uses: Swatinem/rust-cache@v2
 
@@ -49,6 +54,10 @@ jobs:
       - name: Build
         run: cargo build --release --target ${{ matrix.target }}
 
+      - name: Build (macOS Intel)
+        if: runner.os == 'macOS'
+        run: cargo build --release --target ${{ matrix.extra_target }}
+
       - name: Package (Windows)
         if: runner.os == 'Windows'
         shell: pwsh
@@ -57,6 +66,37 @@ jobs:
       - name: Package (Linux)
         if: runner.os == 'Linux'
         run: tar -czf ${{ matrix.archive }} -C target/${{ matrix.target }}/release romm-explorer -C "$GITHUB_WORKSPACE" README.md
+
+      - name: Package (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          VERSION=$(cargo metadata --no-deps --format-version 1 | python3 -c 'import json,sys; print(json.load(sys.stdin)["packages"][0]["version"])')
+          APP="RomM Explorer.app"
+          mkdir -p "$APP/Contents/MacOS"
+          lipo -create -output "$APP/Contents/MacOS/romm-explorer" \
+            target/${{ matrix.target }}/release/romm-explorer \
+            target/${{ matrix.extra_target }}/release/romm-explorer
+          cat > "$APP/Contents/Info.plist" <<PLIST
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+            <key>CFBundleName</key><string>RomM Explorer</string>
+            <key>CFBundleDisplayName</key><string>RomM Explorer</string>
+            <key>CFBundleIdentifier</key><string>io.rommexplorer.RomMExplorer</string>
+            <key>CFBundleExecutable</key><string>romm-explorer</string>
+            <key>CFBundlePackageType</key><string>APPL</string>
+            <key>CFBundleShortVersionString</key><string>${VERSION}</string>
+            <key>CFBundleVersion</key><string>${VERSION}</string>
+            <key>LSMinimumSystemVersion</key><string>11.0</string>
+            <key>NSHighResolutionCapable</key><true/>
+          </dict>
+          </plist>
+          PLIST
+          # Ad-hoc sign so Apple Silicon will run the merged binary.
+          codesign --force --deep --sign - "$APP"
+          ditto -c -k --norsrc --noextattr --keepParent "$APP" ${{ matrix.archive }}
+          zip -j ${{ matrix.archive }} README.md
 
       - uses: actions/upload-artifact@v7
         with:

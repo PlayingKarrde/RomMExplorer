@@ -37,6 +37,8 @@ Written in Rust with [egui](https://github.com/emilk/egui). It ships as a single
    cargo run --release
    ```
    The binary ends up at `target/release/romm-explorer(.exe)`.
+
+   Prebuilt downloads for Windows, Linux and macOS (universal, Apple Silicon and Intel) are on the Releases page. The macOS app isn't notarized, so the first time you open it, right-click **RomM Explorer.app** and choose **Open**, or run `xattr -dr com.apple.quarantine "RomM Explorer.app"`.
 3. Enter your RomM server address, your username and password (or a client API token `rmm_…`), and pick a library folder.
 
 ### Authentication
@@ -50,7 +52,8 @@ Turn on *Allow self-signed HTTPS certificates* if your server uses a self-signed
 
 > Settings, including credentials, are stored in plain text in your user config directory:
 > `%APPDATA%\RomMExplorer\RomMExplorer\config\config.json` on Windows,
-> `~/.config/rommexplorer/config.json` on Linux.
+> `~/.config/rommexplorer/config.json` on Linux,
+> `~/Library/Application Support/io.RomMExplorer.RomMExplorer/config.json` on macOS.
 > Prefer an API token over your password if that concerns you.
 > **Settings → Sign out** disconnects and deletes the saved password or token from this PC (the server address and username are kept).
 
